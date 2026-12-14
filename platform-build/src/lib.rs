@@ -27,6 +27,7 @@
 //! template and keys are public, and the claim and Wi-Fi are written to the
 //! device at the bench (`ergo commission`).
 
+use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -384,13 +385,40 @@ fn env(name: &str) -> String {
 /// esp-idf-sys builds it under its own hashed `OUT_DIR`; the right one is the
 /// build directory in the C include arguments it passes on
 /// (`-isystem<OUT_DIR>/build/config`).
+/// Derives Cargo's `<target-dir>` from a build script's `OUT_DIR`.
+///
+/// Handles both Cargo's classic layout
+/// (`<target-dir>/<triple>/<profile>/build/<pkg>-<hash>/out`) and Cargo 1.100+'s
+/// split package/hash layout
+/// (`<target-dir>/<triple>/<profile>/build/<pkg>/<hash>/out`).
+fn target_dir_from_out_dir(out_dir: &Path) -> PathBuf {
+    let build_dir = out_dir
+        .ancestors()
+        .find(|p| p.file_name() == Some(OsStr::new("build")))
+        .unwrap_or_else(|| {
+            panic!(
+                "OUT_DIR {} has no `build` ancestor (<target-dir>/<triple>/<profile>/build/.../out)",
+                out_dir.display()
+            )
+        });
+    build_dir
+        .ancestors()
+        .nth(3)
+        .unwrap_or_else(|| {
+            panic!(
+                "OUT_DIR {} does not sit at <target-dir>/<triple>/<profile>/build/.../out",
+                out_dir.display()
+            )
+        })
+        .to_path_buf()
+}
+
 pub fn stage_bootloader() {
     let out_dir = PathBuf::from(env("OUT_DIR"));
-    // <target-dir>/<triple>/<profile>/build/<pkg>-<hash>/out
-    let target_dir = out_dir
-        .ancestors()
-        .nth(5)
-        .expect("OUT_DIR is <target-dir>/<triple>/<profile>/build/<pkg>-<hash>/out");
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| target_dir_from_out_dir(&out_dir));
     let staged = target_dir.join("bootloader.bin");
     // Never leave an earlier build's bootloader there for espflash to write.
     let _ = std::fs::remove_file(&staged);
@@ -569,5 +597,21 @@ frozen = [
         let dir = crate_dir(&toml, &[("vaktus-a", KEY)]);
         let r = resolve(&dir, "xtensa-esp32-espidf", "0.9.0").unwrap();
         assert_eq!(r.limits.publishes_per_minute, 30);
+    }
+
+    #[test]
+    fn target_dir_from_out_dir_handles_classic_and_cargo_1_100_layouts() {
+        assert_eq!(
+            target_dir_from_out_dir(Path::new(
+                "/repo/target/xtensa-esp32-espidf/release/build/namaz-vakti-abc123/out"
+            )),
+            Path::new("/repo/target")
+        );
+        assert_eq!(
+            target_dir_from_out_dir(Path::new(
+                "/repo/target/xtensa-esp32-espidf/release/build/namaz-vakti/abc123/out"
+            )),
+            Path::new("/repo/target")
+        );
     }
 }
