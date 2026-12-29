@@ -250,8 +250,8 @@ these with tflint and the SDK's policies (`tflint/policies`):
   `killable = "true"`, and select explicit small fields, never `SELECT *`;
   their `thing` is `clientid() AS thing`, never a payload field or
   `topic()` (§6);
-- DynamoDB tables are on-demand with an `on_demand_throughput` cap of 1–5
-  reads and 1–5 writes a second (no reservation, no fixed cost);
+- DynamoDB tables are on-demand with an `on_demand_throughput` cap of 1–25
+  reads and 1–50 writes a second (no reservation, no fixed cost);
 - Lambdas have no reserved concurrency (the account limit of 10 caps them);
 - log groups keep 1–3 days; Logs sinks only behind a debug variable, off by
   default;
