@@ -11,8 +11,8 @@ resource "aws_dynamodb_table" "readings" {
   name         = "demo-readings"
   billing_mode = "PAY_PER_REQUEST"
   on_demand_throughput {
-    max_read_request_units  = 5
-    max_write_request_units = 1
+    max_read_request_units  = 25
+    max_write_request_units = 50
   }
 }`})
 
@@ -33,8 +33,17 @@ resource "aws_dynamodb_table" "read_cap_too_high" {
   name         = "demo-read-cap-too-high"
   billing_mode = "PAY_PER_REQUEST"
   on_demand_throughput {
-    max_read_request_units  = 6
+    max_read_request_units  = 26
     max_write_request_units = 2
+  }
+}
+
+resource "aws_dynamodb_table" "write_cap_too_high" {
+  name         = "demo-write-cap-too-high"
+  billing_mode = "PAY_PER_REQUEST"
+  on_demand_throughput {
+    max_read_request_units  = 10
+    max_write_request_units = 51
   }
 }
 
@@ -61,7 +70,7 @@ variable "reads" {
 }`})
 
 test_table_read_cap_missing_or_out_of_range_fails if {
-	count(deny_table_billing) == 4 with terraform.resources as tables_uncapped
+	count(deny_table_billing) == 5 with terraform.resources as tables_uncapped
 }
 
 # --- IoT identity --------------------------------------------------------------

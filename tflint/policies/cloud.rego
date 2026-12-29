@@ -16,7 +16,7 @@
 #   rule identity    a rule's `thing` is clientid() AS thing: never a payload
 #                    field or topic(), which the device controls
 #   table billing    DynamoDB tables are PAY_PER_REQUEST (no fixed cost) and
-#                    capped by on_demand_throughput at 1-5 reads and 1-5
+#                    capped by on_demand_throughput at 1-25 reads and 1-50
 #                    writes a second
 #   lambda           no reserved_concurrent_executions: the account limit
 #                    of 10 caps every Lambda
@@ -216,18 +216,23 @@ deny_table_billing contains issue if {
 deny_table_billing contains issue if {
 	some t in tables
 	not table_capped(t)
-	issue := tflint.issue("DynamoDB tables need on_demand_throughput { max_read_request_units = 1..5, max_write_request_units = 1..5 } (uncapped on-demand throughput has no ceiling on cost)", t.decl_range)
+	issue := tflint.issue("DynamoDB tables need on_demand_throughput { max_read_request_units = 1..25, max_write_request_units = 1..50 } (uncapped on-demand throughput has no ceiling on cost)", t.decl_range)
 }
 
 table_capped(t) if {
 	some block in t.config.on_demand_throughput
-	units_capped(block.config.max_read_request_units)
-	units_capped(block.config.max_write_request_units)
+	read_units_capped(block.config.max_read_request_units)
+	write_units_capped(block.config.max_write_request_units)
 }
 
-units_capped(u) if {
+read_units_capped(u) if {
 	u.value >= 1
-	u.value <= 5
+	u.value <= 25
+}
+
+write_units_capped(u) if {
+	u.value >= 1
+	u.value <= 50
 }
 
 # --- Lambda --------------------------------------------------------------------
